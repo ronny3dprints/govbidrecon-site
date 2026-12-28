@@ -1,0 +1,92 @@
+"""Download SAM.gov's public Contract Opportunities file and write data/contracts.json.
+
+No API key is needed. If anything looks wrong the script stops with an error and
+the previous contracts.json stays in place.
+Usage: python scripts/fetch_contracts.py [local.csv]
+"""
+import csv, json, os, sys, tempfile, urllib.request
+from datetime import datetime, timezone
+
+URL = ("https://sam.gov/api/prod/fileextractservices/v1/api/download/"
+       "Contract%20Opportunities/datagov/ContractOpportunitiesFullCSV.csv?privacy=Public")
+OUT = os.path.join(os.path.dirname(__file__), "..", "data", "contracts.json")
+MIN_ROWS = 500
+TYPES = {"solicitation", "combined synopsis/solicitation"}
+NEEDED = {"NoticeId", "Title", "Sol#", "Department/Ind.Agency", "PostedDate", "Type",
+          "SetASideCode", "ResponseDeadLine", "NaicsCode", "PopCity", "PopState", "Active", "Description"}
+GROUP = {"SBA": "SB", "SBP": "SBP", "8A": "8A", "8AN": "8A", "HZC": "HZ", "HZS": "HZ",
+         "SDVOSBC": "SDV", "SDVOSBS": "SDV", "WOSB": "WO", "WOSBSS": "WO",
+         "EDWOSB": "ED", "EDWOSBSS": "ED", "": "NO", "NONE": "NO"}
+SOLE = {"8AN", "HZS", "SDVOSBS", "WOSBSS", "EDWOSBSS", "VSS"}
+
+
+def when(text):
+    """Parse SAM.gov's date styles. Returns an aware datetime, or None."""
+    text = (text or "").strip()
+    if not text:
+        return None
+    if len(text) > 3 and text[-3] in "+-" and ":" in text:   # "...-05" -> "...-05:00"
+        text += ":00"
+    try:
+        d = datetime.fromisoformat(text)
+    except ValueError:
+        try:
+            d = datetime.strptime(text[:10], "%m/%d/%Y")
+        except ValueError:
+            return None
+    return d if d.tzinfo else d.replace(tzinfo=timezone.utc)
+
+
+def name(text):
+    text = " ".join((text or "").split())
+    return text.title() if text.isupper() else text
+
+
+def convert(rows, now):
+    best = {}
+    for r in rows:
+        if (r["Active"] or "").strip().lower() != "yes" or (r["Type"] or "").strip().lower() not in TYPES:
+            continue
+        due, posted = when(r["ResponseDeadLine"]), when(r["PostedDate"])
+        if not due or not posted or due <= now or not (r["NoticeId"] or "").strip():
+            continue
+        code = (r["SetASideCode"] or "").strip().upper()
+        item = {"id": r["NoticeId"].strip(), "sol": (r["Sol#"] or "").strip(), "t": " ".join(r["Title"].split()),
+                "ag": name(r["Department/Ind.Agency"]), "c": name(r["PopCity"]),
+                "s": (r["PopState"] or "").strip().upper()[:2], "sa": GROUP.get(code, "OT"),
+                "so": int(code in SOLE), "n": (r["NaicsCode"] or "").strip()[:6],
+                "p": posted.date().isoformat(), "d": due.isoformat(),
+                "pi": int("piee" in (r["Description"] or "").lower())}
+        key = item["sol"].lower() or item["id"]          # keep only the newest version of each solicitation
+        if key not in best or posted > best[key][0]:
+            best[key] = (posted, item)
+    return sorted((v[1] for v in best.values()), key=lambda i: i["d"])
+
+
+def main():
+    csv.field_size_limit(10**8)
+    path = sys.argv[1] if len(sys.argv) > 1 else None
+    if not path:
+        path = os.path.join(tempfile.gettempdir(), "sam.csv")
+        req = urllib.request.Request(URL, headers={"User-Agent": "GovBidRecon nightly update (govbidrecon.com)"})
+        with urllib.request.urlopen(req, timeout=600) as r, open(path, "wb") as f:
+            while chunk := r.read(1 << 20):
+                f.write(chunk)
+    now = datetime.now(timezone.utc)
+    with open(path, encoding="utf-8", errors="replace", newline="") as f:
+        reader = csv.DictReader(f)
+        missing = NEEDED - set(reader.fieldnames or [])
+        if missing:
+            sys.exit(f"SAM.gov changed its file. Missing columns: {sorted(missing)}")
+        items = convert(reader, now)
+    if len(items) < int(os.environ.get("MIN_ROWS", MIN_ROWS)):
+        sys.exit(f"Only {len(items)} open contracts found, so the old list was kept.")
+    out = os.environ.get("OUT", OUT)
+    with open(out + ".tmp", "w", encoding="utf-8") as f:
+        json.dump({"updated": now.isoformat(timespec="seconds"), "contracts": items}, f, ensure_ascii=False, separators=(",", ":"))
+    os.replace(out + ".tmp", out)
+    print(f"Saved {len(items)} open contracts, {os.path.getsize(out)/1e6:.1f} MB")
+
+
+if __name__ == "__main__":
+    main()
