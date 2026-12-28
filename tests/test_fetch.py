@@ -1,7 +1,7 @@
 import os, sys, unittest
 from datetime import datetime, timezone
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "scripts"))
-from fetch_contracts import convert, when
+from fetch_contracts import about, agency, convert, when
 
 NOW = datetime(2027, 1, 1, 12, tzinfo=timezone.utc)
 BASE = {"NoticeId": "a1", "Title": " Janitorial  services ", "Sol#": "W1", "Department/Ind.Agency": "DEPT OF DEFENSE",
@@ -14,7 +14,7 @@ class T(unittest.TestCase):
     def test_basic(self):
         r = run({})[0]
         self.assertEqual((r["t"], r["ag"], r["sa"], r["n"], r["s"], r["p"], r["pi"]),
-                         ("Janitorial services", "Dept Of Defense", "SB", "561720", "NY", "2026-12-20", 1))
+                         ("Janitorial services", "Department of Defense", "SB", "561720", "NY", "2026-12-20", 1))
     def test_skips(self):
         self.assertEqual(run({"Active": "No"}, {"Type": "Award Notice"}, {"ResponseDeadLine": ""},
                              {"ResponseDeadLine": "2026-12-31T10:00:00-05:00"}), [])
@@ -25,6 +25,11 @@ class T(unittest.TestCase):
         for code, g, sole in [("8AN", "8A", 1), ("SDVOSBC", "SDV", 0), ("", "NO", 0), ("ISBEE", "OT", 0), ("EDWOSB", "ED", 0)]:
             r = run({"SetASideCode": code})[0]
             self.assertEqual((r["sa"], r["so"]), (g, sole))
+    def test_text(self):
+        self.assertEqual(agency("VETERANS AFFAIRS, DEPARTMENT OF"), "Department of Veterans Affairs")
+        self.assertEqual(agency("INTERIOR, DEPARTMENT OF THE"), "Department of the Interior")
+        self.assertEqual(about("<p>Buy&nbsp;5 &amp; ship</p><p>Now</p>"), "Buy 5 & ship Now")
+        self.assertTrue(len(about("word " * 500)) < 610); self.assertEqual(about("https://x"), "")
     def test_dates(self):
         self.assertIsNone(when("soon")); self.assertEqual(when("01/05/2027").day, 5)
     def test_sorted_by_due(self):

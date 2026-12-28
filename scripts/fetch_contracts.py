@@ -4,7 +4,7 @@ No API key is needed. If anything looks wrong the script stops with an error and
 the previous contracts.json stays in place.
 Usage: python scripts/fetch_contracts.py [local.csv]
 """
-import csv, json, os, sys, tempfile, urllib.request
+import csv, html, json, os, re, sys, tempfile, urllib.request
 from datetime import datetime, timezone
 
 URL = ("https://sam.gov/api/prod/fileextractservices/v1/api/download/"
@@ -42,6 +42,23 @@ def name(text):
     return text.title() if text.isupper() else text
 
 
+def agency(text):
+    """'VETERANS AFFAIRS, DEPARTMENT OF' -> 'Department of Veterans Affairs'"""
+    text = name(text)
+    m = re.fullmatch(r"(.+), (.+ (?:of|of the))", text, re.I)
+    text = f"{m[2]} {m[1]}" if m else text
+    return re.sub(r"\b(Of|The|And|For)\b", lambda m: m[0].lower(), re.sub(r"^Dept\b", "Department", text))
+
+
+def about(text, limit=600):
+    """The agency's description as short plain text."""
+    text = re.sub(r"<(br|/p|/li|/div)[^>]*>", " ", html.unescape(text or ""), flags=re.I)
+    text = " ".join(html.unescape(re.sub(r"<[a-zA-Z/!][^>]*>", "", text)).replace("\ufffd", "").split())
+    if text.startswith("http"):
+        return ""
+    return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0] + "..."
+
+
 def convert(rows, now):
     best = {}
     for r in rows:
@@ -52,11 +69,11 @@ def convert(rows, now):
             continue
         code = (r["SetASideCode"] or "").strip().upper()
         item = {"id": r["NoticeId"].strip(), "sol": (r["Sol#"] or "").strip(), "t": " ".join(r["Title"].split()),
-                "ag": name(r["Department/Ind.Agency"]), "c": name(r["PopCity"]),
+                "ag": agency(r["Department/Ind.Agency"]), "c": name(r["PopCity"]),
                 "s": (r["PopState"] or "").strip().upper()[:2], "sa": GROUP.get(code, "OT"),
                 "so": int(code in SOLE), "n": (r["NaicsCode"] or "").strip()[:6],
                 "p": posted.date().isoformat(), "d": due.isoformat(),
-                "pi": int("piee" in (r["Description"] or "").lower())}
+                "pi": int("piee" in (r["Description"] or "").lower()), "x": about(r["Description"])}
         key = item["sol"].lower() or item["id"]          # keep only the newest version of each solicitation
         if key not in best or posted > best[key][0]:
             best[key] = (posted, item)
