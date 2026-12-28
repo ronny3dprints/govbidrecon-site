@@ -10,7 +10,7 @@ from email.message import Message
 
 API = os.environ.get("SAM_API", "https://api.sam.gov/opportunities/v2/search")
 DATA = os.environ.get("DATA", os.path.join(os.path.dirname(__file__), "..", "data"))
-DAYS, MAX_CALLS, MAX_NAMES = 120, 120, int(os.environ.get("MAX_NAMES", 6000))
+DAYS, MAX_CALLS, MAX_NAMES = 120, 120, int(os.environ.get("MAX_NAMES", 15000))
 NAME_SECONDS = 600
 SHORT = re.compile(r"^https://sam\.gov/api/prod/opps/v3/opportunities/resources/files/([0-9a-f]{32})/download$")
 AGENT = {"User-Agent": "GovBidRecon nightly update (govbidrecon.com)"}
