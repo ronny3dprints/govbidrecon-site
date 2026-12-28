@@ -8,16 +8,20 @@ permissions:
 jobs:
   update:
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: python tests/test_fetch.py
+      - run: python tests/test_fetch.py && python tests/test_files.py
       - name: NAICS names (only when missing)
         continue-on-error: true
         run: test -f data/naics.json || { pip install -q openpyxl && python scripts/naics.py; }
       - run: python scripts/fetch_contracts.py
+      - name: Attachments
+        continue-on-error: true
+        env: { SAM_API_KEY: "${{ secrets.SAM_API_KEY }}" }
+        run: python scripts/fetch_files.py
       - run: |
           git config user.name "GovBidRecon update"
           git config user.email "actions@users.noreply.github.com"
