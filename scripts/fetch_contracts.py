@@ -5,7 +5,7 @@ the previous contracts.json stays in place.
 Usage: python scripts/fetch_contracts.py [local.csv]
 """
 import csv, html, json, os, re, sys, tempfile, urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 URL = ("https://sam.gov/api/prod/fileextractservices/v1/api/download/"
        "Contract%20Opportunities/datagov/ContractOpportunitiesFullCSV.csv?privacy=Public")
@@ -102,6 +102,10 @@ def main():
     with open(out + ".tmp", "w", encoding="utf-8") as f:
         json.dump({"updated": now.isoformat(timespec="seconds"), "contracts": items}, f, ensure_ascii=False, separators=(",", ":"))
     os.replace(out + ".tmp", out)
+    # A short list for the phone's background check
+    since = (now - timedelta(days=4)).date().isoformat()
+    with open(os.path.join(os.path.dirname(out), "new.json"), "w", encoding="utf-8") as f:
+        json.dump({"updated": now.isoformat(timespec="seconds"), "contracts": [i for i in items if i["p"] >= since]}, f, ensure_ascii=False, separators=(",", ":"))
     print(f"Saved {len(items)} open contracts, {os.path.getsize(out)/1e6:.1f} MB")
 
 
