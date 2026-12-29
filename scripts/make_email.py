@@ -47,10 +47,10 @@ def build(r, contracts, banner, app):
             f'<div style="font-size:12px;letter-spacing:1px;margin-top:6px">Issue {E(r["no"])} &middot; {E(r["week"])}</div></td></tr>',
             f'<tr><td style="padding:24px 24px 0">{p(E(r["intro"]))}</td></tr>', h2(f"{len(show)} open contracts" if len(show) != 1 else "1 open contract")]
     rows += [lead(n, l, c) for n, (l, c) in enumerate(show, 1)]
-    more = ["Past awards: who won and what they were paid", "Approved suppliers and subcontractors for each contract", "Saved contracts, deadline reminders and new-match alerts"]
+    more = ["Past awards: who won and what they were paid", "Approved suppliers, with quote request emails filled in", "Bid calculator for your price and profit", "Saved contracts, deadline reminders and new-match alerts"]
     rows.append(f'<tr><td style="padding:8px 24px 6px"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0"><tr><td bgcolor="#0d1626" style="padding:20px;border-radius:10px;color:#ffffff">'
                 f'<b style="font-size:18px;color:#c9a227">Ready to bid? Use the GovBidRecon app</b><p style="margin:8px 0 0">Search every open federal contract free. Members also get:</p><ul style="margin:6px 0 14px;padding-left:20px">{"".join(f"<li>{E(x)}</li>" for x in more)}</ul>'
-                f'<p style="margin:0 0 14px">$1.99 a month or $19.99 a year.</p><a href="{E(app)}" style="display:inline-block;background:#c9a227;color:#0d1626;padding:13px 22px;border-radius:8px;font-weight:bold;text-decoration:none">Get the app</a></td></tr></table></td></tr>')
+                f'<p style="margin:0 0 14px">$9.99 a month or $79.99 a year.</p><a href="{E(app)}" style="display:inline-block;background:#c9a227;color:#0d1626;padding:13px 22px;border-radius:8px;font-weight:bold;text-decoration:none">Get the app</a></td></tr></table></td></tr>')
     if r["ahead"]:
         rows += [h2("Coming up")] + [story(x) for x in r["ahead"]]
     rows += [h2("News that affects you")] + [story(x) for x in r["news"]]
