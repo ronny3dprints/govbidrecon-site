@@ -7,22 +7,11 @@ jobs:
     timeout-minutes: 10
     steps:
       - run: |
-          A="GovBidRecon nightly update (govbidrecon.com)"
-          curl -sS -m 60 -L -A "$A" -o p.html -w "dla %{http_code} %{size_download}\n" https://www.dla.mil/Information-Operations/FLIS-Data-Electronic-Reading-Room/ || true
-          grep -oiE 'href="[^"]*\.zip[^"]*"' p.html | sort -u | head -40; head -c 300 p.html
-          for u in $(grep -oiE 'https?://[^"]*cage\.zip' p.html | sort -u | head -2); do curl -sSIL -m 60 -A "$A" "$u"; done
-      - env: { K: "${{ secrets.SAM_API_KEY }}" }
-        run: |
-          python3 - <<'P'
-          import os,urllib.request,urllib.parse,urllib.error,json
-          k=os.environ['K'].strip()
-          for v in ('v3','v4'):
-            q={'api_key':k,'cageCode':'[00624~75Q65~01276~81205~64678~12361~1YHH8~78286~00736~18634]','includeSections':'entityRegistration,coreData','size':10}
-            try:
-              r=urllib.request.urlopen(f'https://api.sam.gov/entity-information/{v}/entities?'+urllib.parse.urlencode(q,safe='[]~,'),timeout=60)
-              print(v,r.status,{a:b for a,b in r.headers.items() if 'limit' in a.lower()})
-              j=json.load(r); print(j.get('totalRecords'))
-              for e in j.get('entityData',[]):
-                g=e['entityRegistration'];c=e['coreData'];print(g.get('cageCode'),g.get('legalBusinessName'),g.get('registrationStatus'),c.get('physicalAddress'),c.get('entityInformation',{}).get('entityURL'))
-            except urllib.error.HTTPError as e: print(v,e.code,e.read(400).decode(errors='replace').replace(k,'***'))
-          P
+          U=https://api.usaspending.gov/api/v2/search
+          T='"time_period":[{"start_date":"2024-12-28","end_date":"2026-12-28"}],"award_type_codes":["A","B","C","D"]'
+          q(){ curl -sS -m 60 -D h.txt -H "Origin: capacitor://localhost" -H "Content-Type: application/json" -d "$2" $U/$1 | head -c 1500; echo; head -1 h.txt; grep -i access-control h.txt; echo ----; }
+          curl -sS -m 60 -i -X OPTIONS -H "Origin: capacitor://localhost" -H "Access-Control-Request-Method: POST" -H "Access-Control-Request-Headers: content-type" $U/spending_by_category/recipient/ | head -20; echo ----
+          q spending_by_category/recipient/ "{\"filters\":{$T,\"naics_codes\":{\"require\":[\"561720\"]},\"recipient_type_names\":[\"small_business\"],\"place_of_performance_locations\":[{\"country\":\"USA\",\"state\":\"NY\"}]},\"limit\":10,\"page\":1}"
+          q spending_by_category/recipient/ "{\"filters\":{$T,\"keywords\":[\"CHAMBER,AIR BRAKE\"]},\"limit\":10,\"page\":1}"
+          q spending_by_award/ "{\"filters\":{$T,\"keywords\":[\"GUARD,BRUSH\"]},\"fields\":[\"Recipient Name\",\"Award Amount\",\"Description\",\"Start Date\",\"generated_internal_id\"],\"limit\":6,\"page\":1}"
+          q spending_by_award/ "{\"filters\":{$T,\"keywords\":[\"2540015980149\"]},\"fields\":[\"Recipient Name\",\"Award Amount\",\"Description\"],\"limit\":6,\"page\":1}"
