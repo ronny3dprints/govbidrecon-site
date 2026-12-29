@@ -13,9 +13,18 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: "3.12" }
-      - run: python tests/test_past.py && python scripts/fetch_past.py
-      - run: |
+      - run: python tests/test_past.py
+      - name: Look up, saving every 10 minutes
+        env: { SECONDS_MAX: "600" }
+        run: |
           git config user.name "GovBidRecon update"
           git config user.email "actions@users.noreply.github.com"
-          git add data/past
-          git diff --cached --quiet || { git commit -qm "Update past awards"; git pull -q --rebase; git push -q; }
+          for n in $(seq 10); do
+            python scripts/fetch_past.py | tee out.txt
+            git add data/past
+            git diff --cached --quiet && break
+            git commit -qm "Update past awards"
+            git pull -q --rebase && git push -q
+            grep -q " 0 to do" out.txt && break
+            grep -qE "^([0-9]+) of \1 ready" out.txt && break
+          done
