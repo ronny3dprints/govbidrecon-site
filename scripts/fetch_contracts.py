@@ -59,6 +59,13 @@ def about(text, limit=600):
     return text if len(text) <= limit else text[:limit].rsplit(" ", 1)[0] + "..."
 
 
+def makers(text):
+    """DLA's approved manufacturers: 'Approved source is 00736 203539-826.' -> [["00736", "203539-826"]]"""
+    m = re.search(r"Approved sources? (?:is|are) (.+?)(?:\.?\s*$|\. (?=[A-Z][a-z]))", " ".join((text or "").split()))
+    pairs = [s.strip().split(" ", 1) for s in m[1].split(";")] if m else []
+    return [[p[0], p[1].strip() if len(p) > 1 else ""] for p in pairs if re.fullmatch(r"[0-9A-Z]{5}", p[0]) and re.search(r"\d", p[0])][:12]
+
+
 def convert(rows, now):
     best = {}
     for r in rows:
@@ -74,6 +81,8 @@ def convert(rows, now):
                 "so": int(code in SOLE), "n": (r["NaicsCode"] or "").strip()[:6],
                 "p": posted.date().isoformat(), "d": due.isoformat(),
                 "pi": int("piee" in (r["Description"] or "").lower()), "x": about(r["Description"])}
+        if made := makers(about(r["Description"], 10**6)):
+            item["m"] = made
         key = item["sol"].lower() or item["id"]          # keep only the newest version of each solicitation
         if key not in best or posted > best[key][0]:
             best[key] = (posted, item)
