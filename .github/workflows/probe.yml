@@ -4,22 +4,27 @@ permissions: { contents: read }
 jobs:
   p:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-        with: { ref: main }
       - run: |
           python3 - <<'P'
-          import json,urllib.request,urllib.error,random
+          import json,time,urllib.request,urllib.error
+          from concurrent.futures import ThreadPoolExecutor
           U='https://api.usaspending.gov/api/v2/search/spending_by_award/'
           F=["Award ID","Recipient Name","Award Amount","Description","Start Date","Awarding Sub Agency","generated_internal_id"]
-          L=[c for c in json.load(open('data/contracts.json'))['contracts'] if c['sol'].startswith('SPE') and ',' in c['t']]
-          random.seed(1);ok=0
-          for c in random.sample(L,14):
-            t=c['t'].split('--')[-1];k=','.join(x.strip() for x in t.split(',')[:2])[:40]
-            b={"filters":{"award_type_codes":["A","B","C","D"],"time_period":[{"start_date":"2021-12-28","end_date":"2026-12-28"}],"keywords":[k],"agencies":[{"type":"awarding","tier":"toptier","name":"Department of Defense"}]},"fields":F,"limit":100,"page":1,"sort":"Start Date","order":"desc"}
-            try: j=json.load(urllib.request.urlopen(urllib.request.Request(U,json.dumps(b).encode(),{"Content-Type":"application/json"}),timeout=90))
-            except urllib.error.HTTPError as e: print(k,e.code,e.read(200));continue
-            R=j['results'];s=[x for x in R if (x['Description'] or '').split('!')[-1].strip().upper().startswith(t.split(',')[0].strip().upper())]
-            print(k,'|',len(R),'same name',len(s),'|',s[0]['Recipient Name'] if s else '-', s[0]['Award Amount'] if s else '')
+          D=[{"type":"awarding","tier":"toptier","name":"Department of Defense"}]
+          def go(k,yrs=5,limit=100,sort="Start Date",ag=True):
+            f={"award_type_codes":["A","B","C","D"],"time_period":[{"start_date":f"{2026-yrs}-12-28","end_date":"2026-12-28"}],"keywords":[k]}
+            if ag: f["agencies"]=D
+            b={"filters":f,"fields":F,"limit":limit,"page":1,"sort":sort,"order":"desc"};t=time.time()
+            try: n=len(json.load(urllib.request.urlopen(urllib.request.Request(U,json.dumps(b).encode(),{"Content-Type":"application/json"}),timeout=90))['results'])
+            except Exception as e: n=str(e)[:60]
+            return round(time.time()-t,1),n
+          for k in ("SPRING,HELICAL","ADJUSTER,SLACK","TUBE,GUIDE"):
+            for a in ({},{"limit":25},{"yrs":2},{"yrs":2,"limit":25},{"sort":"Award Amount"},{"ag":False},{}): print(k,a,go(k,**a),flush=True)
+          ks=["VALVE,CHECK","SEAL,PLAIN","GEAR,SPUR","SWITCH,TOGGLE","CABLE ASSEMBLY,SPECIAL","BEARING,SLEEVE","PISTON,LINEAR","COVER,ACCESS","WASHER,FLAT","RING,RETAINING","LIGHT,EXTENSION","SCREW,MACHINE","PIN,STRAIGHT","BUSHING,SLEEVE","HANDLE,DOOR","PUMP,ROTARY","MOTOR,DIRECT CURRENT","LENS,LIGHT","HINGE,BUTT","GASKET,SET"]
+          for w in (4,8):
+            t=time.time()
+            with ThreadPoolExecutor(w) as p: r=list(p.map(go,ks))
+            print(w,'parallel',round(time.time()-t,1),r,flush=True)
           P
