@@ -10,13 +10,14 @@ API = os.environ.get("SAM_ENTITY_API", "https://api.sam.gov/entity-information/v
 DATA = os.environ.get("DATA", os.path.join(os.path.dirname(__file__), "..", "data"))
 MAX_CALLS = 250
 SMALL = {"of", "and", "the", "for"}
+WORDS = {"OF", "AND", "THE", "FOR", "INC", "LTD", "AIR", "NEW", "SAN", "BAY", "OAK", "BOX", "TOP", "BIG", "RED", "SEA", "SUN", "VAN", "LOS", "LAS", "LA", "EL", "ST", "FT", "PRO", "ALL", "ONE", "CAR", "GAS", "OIL", "FAN", "CO"}
 
 
 def neat(text):
     text = " ".join((text or "").split())
     if not text.isupper():
         return text
-    words = [w.lower() if w.lower() in SMALL and i else w if re.search(r"[.&\d]", w) and len(w) < 6 or w.strip(",.") in {"LLC", "USA", "LP", "LLP", "II", "III"}
+    words = [w.lower() if w.lower() in SMALL and i else w if re.search(r"[&\d]|\w\.\w", w) or w.strip(",.") == "LLC" or len(w) < 4 and w not in WORDS
              else w.capitalize() for i, w in enumerate(text.split())]
     return " ".join(words)
 
