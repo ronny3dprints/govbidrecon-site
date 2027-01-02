@@ -66,14 +66,32 @@ def makers(text):
     return [[p[0], p[1].strip() if len(p) > 1 else ""] for p in pairs if re.fullmatch(r"[0-9A-Z]{5}", p[0]) and re.search(r"\d", p[0])][:12]
 
 
+def phone(text):
+    """(717) 605-5834 when it is a US number, with any extension. Other numbers stay as the agency typed them."""
+    text = " ".join((text or "").split())
+    m = re.fullmatch(r"\+?1?[\s.-]*\(?([2-9]\d\d)\)?[\s.-]*(\d{3})[\s.-]*(\d{4})(?:\s*(?:x|ext\.?)\s*(\d+))?(?:\s*\(.*\))?", text, re.I)
+    if m:
+        return f"({m[1]}) {m[2]}-{m[3]}" + (f" x{m[4]}" if m[4] else "")
+    return text[:40] if len(re.sub(r"\D", "", text).strip("0")) >= 7 else ""
+
+
+def person(text):
+    """The name alone. Some agencies type a phone number, an email or instructions in the name box."""
+    text = " ".join((text or "").split())
+    if re.match(r"(telephone|phone|electronic mail|e-?mail|facsimile|fax|questions)\b", text, re.I):
+        return ""
+    text = re.split(r"\s*\S+@\S+|,? *N\d{3}\.\d+|,? *(?:Phone|Fax|Email)\b|,? *\(?\d{3}\)?[ .-]?\d{3}[ .-]?\d{4}", text)[0]
+    return name(text)[:60].strip(" ,-")
+
+
 def contacts(r):
     """The contracting people SAM.gov lists: [[name, email, phone, title], ...], the main contact first."""
     out = []
     for who in ("Primary", "Secondary"):
         get = lambda k: " ".join((r.get(f"{who}Contact{k}") or "").split())
         email = re.search(r"[\w.+'-]+@[\w-]+(?:\.[\w-]+)+", get("Email"))
-        phone = get("Phone") if len(re.sub(r"\D", "", get("Phone")).strip("0")) >= 7 else ""
-        row = [name(get("Fullname"))[:200], email[0].lower() if email else "", phone[:40], name(get("Title"))[:80]]
+        typed = re.match(r"(?:tele)?phone: *(.+)", get("Fullname"), re.I)      # the Navy puts the number in the name box
+        row = [person(get("Fullname")), email[0].lower() if email else "", phone(get("Phone")) or phone(typed and typed[1]), name(get("Title"))[:80]]
         if (row[1] or row[2]) and not any(row[1] == o[1] and row[2] == o[2] for o in out):
             out.append(row)
     return out
