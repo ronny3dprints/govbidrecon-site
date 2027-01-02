@@ -66,6 +66,19 @@ def makers(text):
     return [[p[0], p[1].strip() if len(p) > 1 else ""] for p in pairs if re.fullmatch(r"[0-9A-Z]{5}", p[0]) and re.search(r"\d", p[0])][:12]
 
 
+def contacts(r):
+    """The contracting people SAM.gov lists: [[name, email, phone, title], ...], the main contact first."""
+    out = []
+    for who in ("Primary", "Secondary"):
+        get = lambda k: " ".join((r.get(f"{who}Contact{k}") or "").split())
+        email = re.search(r"[\w.+'-]+@[\w-]+(?:\.[\w-]+)+", get("Email"))
+        phone = get("Phone") if len(re.sub(r"\D", "", get("Phone")).strip("0")) >= 7 else ""
+        row = [name(get("Fullname"))[:200], email[0].lower() if email else "", phone[:40], name(get("Title"))[:80]]
+        if (row[1] or row[2]) and not any(row[1] == o[1] and row[2] == o[2] for o in out):
+            out.append(row)
+    return out
+
+
 def convert(rows, now):
     best = {}
     for r in rows:
@@ -83,6 +96,8 @@ def convert(rows, now):
                 "pi": int("piee" in (r["Description"] or "").lower()), "x": about(r["Description"])}
         if made := makers(about(r["Description"], 10**6)):
             item["m"] = made
+        if people := contacts(r):
+            item["k"] = people
         key = item["sol"].lower() or item["id"]          # keep only the newest version of each solicitation
         if key not in best or posted > best[key][0]:
             best[key] = (posted, item)
@@ -115,7 +130,7 @@ def main():
     since = (now - timedelta(days=4)).date().isoformat()
     with open(os.path.join(os.path.dirname(out), "new.json"), "w", encoding="utf-8") as f:
         json.dump({"updated": now.isoformat(timespec="seconds"), "contracts": [i for i in items if i["p"] >= since]}, f, ensure_ascii=False, separators=(",", ":"))
-    print(f"Saved {len(items)} open contracts, {os.path.getsize(out)/1e6:.1f} MB")
+    print(f"Saved {len(items)} open contracts, {os.path.getsize(out)/1e6:.1f} MB, {sum('k' in i for i in items)} with a contact")
 
 
 if __name__ == "__main__":

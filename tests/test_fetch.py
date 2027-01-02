@@ -32,6 +32,12 @@ class T(unittest.TestCase):
         self.assertTrue(len(about("word " * 500)) < 610); self.assertEqual(about("https://x"), "")
     def test_dates(self):
         self.assertIsNone(when("soon")); self.assertEqual(when("01/05/2027").day, 5)
+    def test_contacts(self):
+        a = {"PrimaryContactFullname": "JANE  DOE", "PrimaryContactEmail": "Jane.Doe@army.mil ", "PrimaryContactPhone": "845-555-0100", "PrimaryContactTitle": None}
+        self.assertEqual(run(a)[0]["k"], [["Jane Doe", "jane.doe@army.mil", "845-555-0100", ""]])
+        b = {"SecondaryContactFullname": "Al Roe", "SecondaryContactEmail": "", "SecondaryContactPhone": "000-000-0000"}
+        self.assertEqual(len(run({**a, **b})[0]["k"]), 1)
+        self.assertNotIn("k", run({})[0]); self.assertNotIn("k", run({"PrimaryContactFullname": "No way to reach"})[0])
     def test_sorted_by_due(self):
         r = run({"Sol#": "x", "ResponseDeadLine": "2027-03-01T10:00:00-05:00"}, {"Sol#": "y"})
         self.assertEqual([x["sol"] for x in r], ["y", "x"])
